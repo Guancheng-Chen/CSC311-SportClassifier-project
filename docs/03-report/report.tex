@@ -1,0 +1,372 @@
+% =========================================================
+% CSC311 Final Project Report (built from the course template)
+% Single column, 12pt, 8 pages max.
+%   Executive Summary <= 1/4 page, Data Exploration <= 2 pages,
+%   Methodology <= 3 pages, Results <= 1 page.
+% Build: latexmk -pdf report.tex
+% Every number comes from an executed notebook (src/data_exploration,
+% src/methodology, src/results) or from experiments/*.json.
+% =========================================================
+
+\documentclass[12pt]{article}
+
+% ---------- Packages (as in the template) ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath, amssymb}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{XCharter}
+\usepackage[xcharter]{newtxmath}
+\usepackage[scaled=0.96]{inconsolata}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\setlength{\headheight}{14.49998pt}
+\fancyhf{}
+\fancyhead[L]{CSC311 Project Report}
+\fancyhead[R]{Guancheng Chen, Zuhao Yang, Peter Luo}
+\fancyfoot[C]{\thepage}
+
+\captionsetup{font=small, labelfont=bf, skip=4pt}
+\setlist[itemize]{noitemsep, topsep=2pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\graphicspath{{../figs/}}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{3cm}
+
+    {\Large {CSC311: Introduction to Machine Learning} \par}
+    \vspace{1cm}
+
+    {\Large {Project Report} \par}
+    \vspace{1cm}
+
+    {\large \textit{Predicting the Sport Behind a Survey Response} \par}
+    \vspace{3cm}
+
+    {\large Submitted by \par}
+
+    \vspace{0.5cm}
+    {\large Group 62049}
+
+    \vspace{0.5cm}
+    {\large Guancheng Chen, Zuhao Yang, Peter Luo \par}
+
+    \vfill
+    {\large University of Toronto \\ Fall 2026 \par}
+\end{titlepage}
+\clearpage
+\setcounter{page}{1}
+
+% =========================================================
+\section{Executive Summary}
+% =========================================================
+We predict which of three sports a survey response describes from twelve numeric, Likert,
+multi-select and free-text answers. We tuned three model families, softmax
+regression, gradient-boosted trees and naive Bayes, on the same cross-validation grouped by student,
+and an ensemble with one model per feature group; all reach 0.90--0.92 cross-validation accuracy. Our final model is
+the stacked ensemble: it has the highest cross-validation accuracy (0.915) and ties the best single
+model on validation. Its edge comes from giving each kind of answer the model that suits it: softmax
+regression adds up many weakly informative words and options, and boosted trees find thresholds in the
+numeric answers. We estimate \textbf{91\%} accuracy on the unseen test set.
+
+% =========================================================
+\section{Data Exploration}\label{sec:data-exploration}
+% =========================================================
+\subsection{Features, distributions and class balance}
+The course released 870 responses from 290 students, each answering 12 questions once for each sport;
+the student \texttt{id} identifies the respondent, not the sport, so it is used only to split the data. All statistics below come from the training
+split (Section~\ref{sec:de-test}); Table~\ref{tab:columns} lists the questions.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{L{3.1cm}L{1.6cm}L{2.6cm}rrL{4.4cm}}
+\toprule
+Question & Type & Encoding & Cols & \% missing & Distribution (training split) \\
+\midrule
+Q1 ease of starting (0--10) & numeric & standardised & 1 & 1.1 & median 5, IQR 4--7, skewness $-0.04$ \\
+Q2--Q4 Likert statements & Likert & ordinal 1--5, standardised & 3 & 1.1--1.3 & mostly ``Agree'', skewness $-0.31$ to $-0.60$ \\
+Q5 venue, Q6 season, Q7 music & multi-select & multi-hot & 21 & 1.1 & median 5 / 3 / 2 options ticked \\
+Q8 food, Q9 colour, Q10 song, Q11 feeling & free text & TF-IDF & 496 & 2.0--16.3 & median 1--4 words; 160--465 distinct answers each \\
+Q12 ticket price & text $\to$ number & $\log_{10}(x+1)$, clipped, standardised & 1 & 2.0 & median \$100, max \$10{,}000, skewness 9.7 \\
+\bottomrule
+\end{tabular}
+\caption{The 12 questions; ``Cols'' counts their features (with 7 missing indicators, 529 in all), and
+``\% missing'' counts written non-answers as missing (Section~\ref{sec:de-missing}).}
+\label{tab:columns}
+\end{table}
+
+Q1 and the Likert answers are close to symmetric, so we keep their scale. The parsed ticket price
+is extremely right-skewed, so we use $\log_{10}(x+1)$, which reduces its skewness from 9.7 to $-1.1$.
+No answer is near-constant and no pair of features is strongly correlated (Spearman at most 0.49), so
+we keep every feature. The classes are exactly balanced (203 rows each, and 200/200/202 once the 7
+empty rows of Section~\ref{sec:de-missing} are dropped), because every student answered once per sport
+and we split by student, so we do not reweight them.
+
+\subsection{Missing values, outliers and inconsistencies}\label{sec:de-missing}
+We count written non-answers in the text questions (``unsure'', ``nothing'') as missing. Most
+questions are then missing in 1.1--4.6\% of rows and the song question in 16.3\% (10.2\% empty
+cells), and 7 rows have all 12 answers missing. A chi-squared test shows that missingness depends on the class for the song
+question (23.6\% of Baseball rows against 6.4\% of Soccer, $p<0.001$) and the food question
+($p=0.015$), so for these two we add a ``was missing'' indicator. Numeric answers are filled with the
+training median, also with an indicator, and a missing multi-select or text answer becomes an all-zero
+block. The 7 empty rows carry no information, so they are dropped from training only; every row is
+still predicted.
+
+The main inconsistency is the ticket price: 221 of 600 answers are not a plain number (``\$20-50'',
+``50USD'', ``5k'', ``thirty dollars'', ``not willing'', \ldots). Our parser takes the midpoint of a range, expands ``k''
+and the number words in the training answers (``thirty'', ``couple hundred''), and maps an explicit
+refusal to \$0; answers without an amount become missing. Q1
+has no outliers (all answers lie in 0--10). The largest prices (up to \$10{,}000) read as sincere, so
+instead of removing them we take the logarithm and clip at the training 1\%/99\% quantiles.
+
+\subsection{Preprocessing}
+One module builds the features for training and prediction, and every learned value (medians,
+clipping bounds, means, standard deviations, vocabularies, IDF weights) is fitted on the training data
+only. Likert answers become ordinal values 1--5, because the classes differ by a shift along the scale
+(one-hot encoding is never better). Multi-select answers become one 0/1 column per option (21
+columns), since a respondent can tick several. The text questions use TF-IDF, because the answers are
+short and phrased differently by every respondent: a word's weight grows with its count in the answer
+($1+\ln(\text{count})$) and shrinks with the share of training answers that contain it (smoothed IDF),
+so common words such as ``and'' count less than distinctive ones, and each answer is scaled to unit
+length. Each question has its own vocabulary of lower-cased words in at least 3 training answers (at
+most 200), stop words kept; on text alone this beats log counts and binary words (0.883 against 0.867
+and 0.859), and removing stop words does not help (0.880). Words never seen in training are ignored.
+We standardise only the numeric columns, since the multi-hot and TF-IDF columns already lie in
+$[0,1]$: standardising every column lowers softmax regression from 0.908 to 0.869, while trees are
+unaffected. The result is 529 features for about 600 training rows, which calls for strongly
+regularised models.
+
+\subsection{Which features are predictive}\label{sec:de-predictive}
+Used alone, the colour, music and song questions carry the most signal (0.69--0.74 accuracy, against
+0.333 by chance). Two shapes guide the model choice: single options separate the classes at a
+threshold (``indoor facility'' alone reaches 0.565 with one split), which suits trees, while the text
+works by adding up many weak words (best single word 0.396, all words 0.883), which suits linear
+models and naive Bayes.
+
+\subsection{How the test set was set aside}\label{sec:de-test}
+We split the data by student \texttt{id} into training, validation and test sets (70/15/15, seed 311: 203/44/43 students, 609/132/129 rows), so no student's answers appear in two
+sets and every set is exactly balanced; 70\% keeps most students for training, and over 40 students
+each remain to validate and to test. Exploration, preprocessing choices and tuning use the training
+split only, and the data loader reads the test file only with an explicit flag. Only the comparison
+of the tuned models used the validation split; no choice used the test split, which gives the final
+estimate (Section~\ref{sec:results}).
+
+% =========================================================
+\section{Methodology}
+% =========================================================
+\subsection{Model families}
+We train three model families. \textbf{Softmax regression} adds up many weak pieces of evidence, which
+is how the text carries its signal, and is easy to regularise with 529 features. \textbf{Gradient
+boosting} over shallow trees uses threshold splits, which suit single options
+(Section~\ref{sec:de-predictive}) and the numeric answers.
+\textbf{Naive Bayes} with one likelihood per feature type estimates one probability per word and
+class, which suits short texts and few rows, and makes different errors from softmax regression (the
+two disagree on 7.0\% of rows).
+
+As an optional extra, an \textbf{ensemble} gives each feature group (text; multi-select; numeric with
+the missing indicators) the family that suits it. It is kept only if, after tuning, it beats the best
+tuned single family by more than one standard error (Section~\ref{sec:fair}).
+
+\subsection{Training setup}
+Table~\ref{tab:models} specifies each model. All models are trained with scikit-learn 1.9.1
+\cite{pedregosa2011sklearn} (NumPy 2.4.6, pandas 3.0.6, Python 3.11) with fixed random seeds. Our own
+code is the feature pipeline; the mixed naive Bayes; early stopping on held-out students; the stacking
+of out-of-fold probabilities; and the prediction script, which reimplements the final model in NumPy
+and gives the same predictions as scikit-learn.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{L{1.9cm}L{6.2cm}L{3.9cm}L{3.5cm}}
+\toprule
+Model & Definition and training & Regularisation and stopping & Hyperparameters searched \\
+\midrule
+Softmax regression & All features. $P(y=k\mid x)\propto\exp(w_k^\top x+b_k)$; minimise $C$ times the
+summed cross-entropy plus $\tfrac12\lVert W\rVert^2$ with L-BFGS (at most 5{,}000 iterations). &
+$L_2$ penalty of strength $1/C$. & $C$: $10^{-3}$--$10^{2}$, 11 values; vocabulary threshold $m$: 1, 2,
+3, 5, 7, 10. \\
+\addlinespace
+Gradient boosting \cite{friedman2001gbm} & All features. Each stage fits one regression tree per class
+to the gradient of the multinomial deviance and adds it, scaled by the learning rate. &
+Tree depth, samples per leaf, learning rate; early stopping on 10\% of the training fold's
+\emph{students}, held out by \texttt{id}: stop when their deviance has not improved by more than
+$10^{-4}$ for 20 stages and keep the best stage count (at most 5{,}000). & Depth 1--6; learning rate 0.01, 0.03, 0.1, 0.3, 1;
+samples per leaf 1, 5, 20, 50, 100. \\
+\addlinespace
+Naive Bayes & Multinomial on the TF-IDF columns, Bernoulli on the 21 multi-hot columns and 7 missing
+indicators, Gaussian on the 5 numeric columns; their log-likelihoods add, with the class prior counted
+once. Closed form. & Additive smoothing $\alpha$ (multinomial and Bernoulli parts); variance floor $10^{-9}$ times the
+largest variance. &
+$\alpha$: $10^{-2}$--$10^{2}$, 9 values. \\
+\addlinespace
+Ensemble \cite{wolpert1992stacking} & One base model per feature group, each chosen among the three
+families by the same grouped cross-validation on that group and tuned over the same grids ($m=3$).
+Combined by averaging or by stacking: a softmax regression (L-BFGS, as above) on the base models'
+out-of-fold probabilities from an inner 5-fold split grouped by student. &
+Stacking's $L_2$ penalty; out-of-fold training avoids the overconfident probabilities a base model
+gives on its own training rows. & Combiner: averaging or stacking; stacking $C$: $10^{-1}$--$10^{3}$,
+5 values. \\
+\bottomrule
+\end{tabular}
+\caption{The four models. All use the features of Section~\ref{sec:data-exploration}, refitted on the
+training part of every fold.}
+\label{tab:models}
+\end{table}
+
+\subsection{Validation}\label{sec:validation}
+We tune with 5-fold cross-validation on the training split, grouped by student so that a respondent's
+answers never sit on both sides, and repeated with three random partitions (15 folds). Every model and
+setting uses the same 15 folds; across ten random partitions, this scheme moved the estimate by only
+$\pm0.0017$, against $\pm0.0036$ for a single 5-fold split. Every learned preprocessing value is refitted on the training part of each fold,
+and every split inside a training fold is grouped by student too: the early-stopping hold-out and the
+inner folds of the stacking model. The 7 empty rows are left out of every training part.
+
+\subsection{Hyperparameter search}
+Each model gets a full grid search over Table~\ref{tab:models}, scored by mean accuracy over the 15
+folds. Multiplicative hyperparameters use logarithmic grids. The vocabulary threshold changes accuracy
+little (0.903--0.913 for $m$ from 1 to 10 with softmax regression), so naive Bayes and gradient
+boosting keep $m=3$ from Data Exploration. Settings within one standard error of the best cannot be
+told apart from it, so among them we take the most regularised: smaller $C$, then larger $m$; larger $\alpha$; shallower trees, then
+more samples per leaf, then a smaller learning rate. Wherever the best value fell on the edge of a grid, we
+extended the grid, so that for all three families every best value lies inside its final range
+(Figure~\ref{fig:grid}). The tuned settings are softmax regression with $C=1$, $m=7$ (0.909); naive Bayes with
+$\alpha=1$ (0.905); and gradient boosting with depth 1, learning rate 0.01 and 5 samples per leaf,
+about 2{,}140 stages (0.904).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{grid_search.png}
+\caption{Cross-validation accuracy ($\pm$ one standard error, blue) and training accuracy (grey) for
+each hyperparameter, at the best setting of the others (each panel has its own vertical scale); the
+star marks the one-standard-error pick.}
+\label{fig:grid}
+\end{figure}
+
+\subsection{Comparing the models fairly}\label{sec:fair}
+All four models are tuned over their full grids on the same 15 folds before any comparison. Because
+fold-to-fold variation (about $\pm0.03$) exceeds the gaps between models (about 0.01), we compare
+models fold by fold and compute the standard error of the paired difference; a more complex model must
+beat a simpler one by more than one standard error to be preferred. The three families are within two
+standard errors of each other. For the ensemble, the base models chosen are softmax regression on
+the text ($C=1$) and on the multi-select answers ($C=0.03$), and gradient boosting on the numeric
+answers (depth 1, learning rate 0.01, 50 samples per leaf); stacking ($C=1$) reaches 0.915 and beats tuned softmax regression by 0.006 (standard error
+0.004; better in 7 folds, worse in 4). The gain is stable: in each of the three repeated partitions
+the ensemble is ahead of all three families, so it is kept as a candidate. These scores come from the
+folds that also chose every setting, the ensemble's base models included, so they are slightly
+optimistic, the ensemble's most since it made the most choices; the validation split, which no tuning
+used, therefore decides once, by a rule fixed before the comparison: the model with the highest cross-validation
+accuracy is kept unless another beats it on validation by more than one standard error (paired over
+students).
+
+\subsection{Evaluation metrics}
+Accuracy selects the model, because the prediction script is graded on it and, with balanced classes,
+no majority class inflates it. We also report macro-$F_1$, the unweighted mean over the three sports of
+$F_{1,k}=2P_kR_k/(P_k+R_k)$ with one-vs-rest precision $P_k=\mathit{TP}_k/(\mathit{TP}_k+\mathit{FP}_k)$
+and recall $R_k=\mathit{TP}_k/(\mathit{TP}_k+\mathit{FN}_k)$. It reveals a model that neglects one sport,
+which accuracy hides when classes are imbalanced, and we do not know the class mix of the hidden test
+set: a model that always predicts a class making up 60\% of rows scores 0.6 in accuracy but only 0.25 in
+macro-$F_1$. For the final model, per-class precision and recall and the confusion matrix show which sports are
+confused (Section~\ref{sec:results}).
+
+% =========================================================
+\section{Results}\label{sec:results}
+% =========================================================
+Table~\ref{tab:results} compares the tuned models, trained on the training split and scored on the
+validation split (132 rows, 44 students).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Cross-validation (15 folds)} & \multicolumn{2}{c}{Validation split} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & Accuracy & Macro-$F_1$ & Accuracy & Macro-$F_1$ \\
+\midrule
+Softmax regression & 0.909 $\pm$ 0.025 & 0.908 & 0.902 & 0.901 \\
+Naive Bayes & 0.905 $\pm$ 0.034 & 0.905 & 0.902 & 0.903 \\
+Gradient boosting & 0.904 $\pm$ 0.025 & 0.904 & \textbf{0.932} & \textbf{0.932} \\
+Stacked ensemble (final) & \textbf{0.915} $\pm$ 0.028 & \textbf{0.915} & 0.924 & 0.924 \\
+\bottomrule
+\end{tabular}
+\caption{The tuned models ($\pm$ standard deviation over folds).}
+\label{tab:results}
+\end{table}
+
+On validation one row is worth 0.008, and softmax regression and naive Bayes trail the ensemble by
+0.023 (three rows). Gradient boosting leads the ensemble by one row (0.008), within its standard
+error of 0.013, so by the rule of Section~\ref{sec:fair} the two tie; the tie-breaker is the larger
+sample, the 15 folds, where the ensemble leads by 0.011 (standard error 0.005). \textbf{Our final model is the stacked ensemble.} It was retrained on the training and validation
+splits together, to learn from 44 more students, with every preprocessing value refitted, and is the model in our prediction
+script.
+
+\begin{figure}[h]
+\centering
+\begin{minipage}{0.29\linewidth}
+\centering
+\includegraphics[width=\linewidth]{confusion_valid.png}
+\end{minipage}\hfill
+\begin{minipage}{0.67\linewidth}
+\captionof{figure}{Confusion matrix of the stacked ensemble on the validation split (rows: true
+sport): 10 errors in 132 rows, 6 of them predicted as Baseball (precision 0.88, recall 0.98).}
+\label{fig:confusion}
+\end{minipage}
+\end{figure}
+
+\textbf{Errors.} The ensemble over-predicts Baseball (Figure~\ref{fig:confusion}). Its errors have
+shorter text answers (9.5 words against 14.1) and lower confidence (top probability 0.66 against
+0.92): the weakness is answers with little vocabulary, such as a Soccer answer in Chinese predicted as
+Basketball.
+
+\textbf{Test estimate.} We estimate \textbf{91\%} accuracy on the unseen test set. The final model
+scores 0.915 on our held-out test split (118 of 129 rows; standard error 0.027 over 43 students;
+macro-$F_1$ 0.914), in line with its cross-validation (0.915, standard error 0.007) and validation
+(0.924) accuracy. The hidden test set is compiled from responses by TAs and instructors rather than
+students, so the estimate may be optimistic; we have no data to size this, so we do not adjust it.
+
+% =========================================================
+\section{Contributions and Learning}
+% =========================================================
+\begin{itemize}
+    \item \textbf{Guancheng Chen:} Explored the feature types, the data split, the distributions, missing
+    values and outliers, and wrote the cleaning code; in the final stage, ran the grid searches, the
+    tuned ensemble and the validation and test evaluations, and wrote the NumPy prediction script. The
+    most important lesson: a leak can hide inside a library default. Our first early stopping held out
+    random rows, so one student's answers sat on both sides, and holding out whole students fixed it.
+    \item \textbf{Zuhao Yang:} Designed the feature engineering (multi-select, Likert and price
+    encodings, the TF-IDF text representation), compared scaling choices, studied which features are
+    predictive, and implemented the feature pipeline shared by training and prediction; typeset and
+    edited the proposal. The most important lesson: a cleaning rule must be checked by counting what it
+    changes, because our first price parser silently turned ranges such as ``\$20-50'' into 11 negative
+    prices.
+    \item \textbf{Peter Luo:} Planned the methodology: the model screening and naive Bayes study, the
+    cross-validation design, the hyperparameter grids, the fair comparison, the evaluation metrics and
+    the ensemble pilot. The most important lesson: our models differed by about 0.01 while single
+    folds varied by about 0.03, so only a paired comparison over repeated folds, with the decision rule
+    fixed in advance, could tell a real gain from noise.
+\end{itemize}
+
+% =========================================================
+\section{References}
+% =========================================================
+We used the course textbooks \cite{bishop2006prml, hastie2009esl} for the models and their
+regularisation.
+
+\renewcommand{\refname}{\vspace{-2.5em}}
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

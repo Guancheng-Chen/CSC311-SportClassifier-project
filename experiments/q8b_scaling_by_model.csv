@@ -1,0 +1,13 @@
+,model,scaling,CV accuracy,± std
+0,logistic regression (L2),no scaling,0.9080894308943088,0.032188448844440616
+1,logistic regression (L2),ours: standardise numeric only,0.9080894308943088,0.032188448844440616
+2,logistic regression (L2),standardise everything,0.8686585365853657,0.036727456683339745
+3,logistic regression (L2),min-max everything,0.9080894308943088,0.030501460356491858
+4,k-nearest neighbours (k=15),no scaling,0.7914227642276422,0.026710255867812782
+5,k-nearest neighbours (k=15),ours: standardise numeric only,0.8244308943089431,0.028584029307340907
+6,k-nearest neighbours (k=15),standardise everything,0.6847560975609757,0.022854785035561955
+7,k-nearest neighbours (k=15),min-max everything,0.8081300813008129,0.040667476090935954
+8,random forest,no scaling,0.9047967479674796,0.029252931831781275
+9,random forest,ours: standardise numeric only,0.9047967479674796,0.029252931831781275
+10,random forest,standardise everything,0.9047967479674796,0.029252931831781275
+11,random forest,min-max everything,0.9047967479674796,0.029252931831781275

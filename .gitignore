@@ -1,0 +1,53 @@
+# ===== 铁律：数据永远不进仓库 =====
+data/*
+!data/.gitkeep
+# 例外：数据说明文档（只有列类型和统计，不含原始数据文件）
+!data/DATA.md
+*.csv
+!experiments/experiments.csv
+# experiment results (scores only) are kept in git; per-row predictions carry ids and labels
+# of the data, so they stay local like the data itself
+!experiments/*.csv
+experiments/*_predictions.csv
+*.tsv
+
+# 模型参数（体积大的中间产物）；最终提交用的 params/final_model.npz 需要手动 git add -f
+params/*
+!params/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# AI 工具相关文件（不进仓库）
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+AGENTS.md
+GEMINI.md
+.cursor/
+.cursorrules
+.github/copilot-instructions.md
+.aider*
+.codex/
+
+# 打包产物（scripts/make_proposal_zip.py 生成）
+dist/

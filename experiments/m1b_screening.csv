@@ -1,0 +1,41 @@
+,model,features,CV accuracy,± std,best params,numpy prediction,seconds
+0,"logistic regression (softmax, L2)",text,0.8852439024390245,0.023911148239116994,{'C': 3},"W·x + b, softmax",0.09160089492797852
+1,"logistic regression (softmax, L2)",multi-select,0.7785772357723576,0.030510452292958453,{'C': 0.1},"W·x + b, softmax",0.06644010543823242
+2,"logistic regression (softmax, L2)",numeric,0.5844715447154473,0.012217864971817384,{'C': 10},"W·x + b, softmax",0.049629926681518555
+3,"logistic regression (softmax, L2)",all,0.9146341463414634,0.030373498455411964,{'C': 1},"W·x + b, softmax",0.16593003273010254
+4,linear SVM,text,0.8819918699186993,0.03296284289668567,{'C': 0.3},"W·x + b, take the largest",0.031105995178222656
+5,linear SVM,multi-select,0.7769105691056911,0.02907729004483358,{'C': 0.1},"W·x + b, take the largest",0.018843889236450195
+6,linear SVM,numeric,0.5911788617886179,0.009114760291899933,{'C': 0.03},"W·x + b, take the largest",0.016312122344970703
+7,linear SVM,all,0.9163414634146341,0.029488949164229228,{'C': 0.3},"W·x + b, take the largest",0.05756735801696777
+8,naive Bayes,text,0.8721138211382113,0.03411690562446411,{'alpha': 0.1},add per-class log-probability tables,0.011916160583496094
+9,naive Bayes,multi-select,0.7605284552845528,0.035342109588411615,{'alpha': 1.0},add per-class log-probability tables,0.012639045715332031
+10,naive Bayes,numeric,0.5205691056910569,0.0069527645313830705,{'alpha': 0.1},add per-class log-probability tables,0.0073816776275634766
+11,naive Bayes,all,0.7309349593495935,0.02791780424814852,{'alpha': 0.1},add per-class log-probability tables,0.016113758087158203
+12,LDA (Gaussian discriminant),text,0.7353658536585367,0.03692502671618008,{'shrinkage': 'auto'},linear discriminant: W·x + b,0.0698549747467041
+13,LDA (Gaussian discriminant),multi-select,0.7572357723577235,0.02377322521300432,{'shrinkage': 'auto'},linear discriminant: W·x + b,0.008236885070800781
+14,LDA (Gaussian discriminant),numeric,0.5862195121951219,0.00797452815818138,{'shrinkage': 'auto'},linear discriminant: W·x + b,0.007686138153076172
+15,LDA (Gaussian discriminant),all,0.8752845528455285,0.03972412134514157,{'shrinkage': 'auto'},linear discriminant: W·x + b,0.07962393760681152
+16,k-nearest neighbours,text,0.8341463414634145,0.04894703951863661,{'k': 15},"store the training set, compute distances",0.02749800682067871
+17,k-nearest neighbours,multi-select,0.7408130081300813,0.029472638050928035,{'k': 15},"store the training set, compute distances",0.03453993797302246
+18,k-nearest neighbours,numeric,0.5811382113821139,0.025411674270681375,{'k': 15},"store the training set, compute distances",0.018465042114257812
+19,k-nearest neighbours,all,0.8522357723577236,0.04627544862968676,{'k': 15},"store the training set, compute distances",0.022223711013793945
+20,decision tree,text,0.8078455284552846,0.02794892086065993,{'max_depth': 8},traverse one tree,0.05937981605529785
+21,decision tree,multi-select,0.7421138211382114,0.028696538259584764,{'max_depth': 8},traverse one tree,0.015192747116088867
+22,decision tree,numeric,0.5583739837398374,0.03150613683195541,{'max_depth': 5},traverse one tree,0.015147924423217773
+23,decision tree,all,0.8095121951219513,0.02509760179717042,{'max_depth': None},traverse one tree,0.06285381317138672
+24,random forest,text,0.85369918699187,0.036440635133803384,"{'max_features': 'sqrt', 'min_samples_leaf': 3}",traverse many trees and average (implemented),3.017224073410034
+25,random forest,multi-select,0.7637804878048781,0.03150875915723741,"{'max_features': 'sqrt', 'min_samples_leaf': 3}",traverse many trees and average (implemented),3.0355942249298096
+26,random forest,numeric,0.6009349593495934,0.02699186991869922,"{'max_features': 'sqrt', 'min_samples_leaf': 3}",traverse many trees and average (implemented),2.9871749877929688
+27,random forest,all,0.9048373983739838,0.032995612188435025,"{'max_features': 'sqrt', 'min_samples_leaf': 1}",traverse many trees and average (implemented),3.115307092666626
+28,extra trees,text,0.8554878048780488,0.02425300140606774,"{'max_features': 'sqrt', 'min_samples_leaf': 3}",traverse many trees and average,2.5113329887390137
+29,extra trees,multi-select,0.7572357723577235,0.03928638341721085,"{'max_features': 0.3, 'min_samples_leaf': 3}",traverse many trees and average,2.449183702468872
+30,extra trees,numeric,0.6204878048780488,0.02219653648072975,"{'max_features': 'sqrt', 'min_samples_leaf': 3}",traverse many trees and average,2.4196059703826904
+31,extra trees,all,0.90630081300813,0.026449642364343343,"{'max_features': 'sqrt', 'min_samples_leaf': 1}",traverse many trees and average,2.5715630054473877
+32,gradient boosting,text,0.866951219512195,0.046357435558729176,"{'n_estimators': 300, 'max_depth': 2}",traverse many trees and add the scores,13.745310068130493
+33,gradient boosting,multi-select,0.7654878048780487,0.04046020543621566,"{'n_estimators': 100, 'max_depth': 2}",traverse many trees and add the scores,3.0788750648498535
+34,gradient boosting,numeric,0.6026016260162602,0.03280626325643552,"{'n_estimators': 100, 'max_depth': 2}",traverse many trees and add the scores,3.03840708732605
+35,gradient boosting,all,0.9146341463414634,0.0335165005143556,"{'n_estimators': 100, 'max_depth': 2}",traverse many trees and add the scores,15.871394157409668
+36,MLP (1 hidden layer),text,0.8556504065040651,0.030281797222806356,"{'hidden': 64, 'alpha': 0.1}",matrix products + ReLU + softmax (implemented),2.1727941036224365
+37,MLP (1 hidden layer),multi-select,0.7423983739837399,0.04326081883982068,"{'hidden': 32, 'alpha': 0.01}",matrix products + ReLU + softmax (implemented),2.127432107925415
+38,MLP (1 hidden layer),numeric,0.5402032520325204,0.04186762958459499,"{'hidden': 32, 'alpha': 0.1}",matrix products + ReLU + softmax (implemented),1.9537179470062256
+39,MLP (1 hidden layer),all,0.8883333333333333,0.0355935107912035,"{'hidden': 64, 'alpha': 0.001}",matrix products + ReLU + softmax (implemented),2.0631492137908936
