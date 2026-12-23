@@ -27,6 +27,16 @@ instructors' request, so the training scripts cannot be rerun from this reposito
 - **Pure-NumPy inference.** `scripts/build_pred.py` builds the single-file `pred.py`, and the tests
   check that its output matches scikit-learn exactly.
 
+## How a messy answer gets cleaned
+
+Survey answers are typed by people, so the same thing arrives in a dozen spellings. Every answer
+goes through the same four steps before a model sees it (`src/clean.py`, then `src/features.py`).
+The examples in the picture are made up; the steps are the real ones.
+
+<p align="center">
+  <img src="docs/figs/readme_cleaning_pipeline.png" width="760" alt="Hand-drawn flowchart of the cleaning pipeline: tidy the text, turn non-answers into missing values, convert each kind of answer with its own rules, then learn scales and vocabularies from the training rows only, giving 529 numbers per survey response">
+</p>
+
 ## Results
 
 The final model classifies **91.5% of held-out responses correctly** (118 of 129, from 43
