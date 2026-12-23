@@ -29,15 +29,61 @@ instructors' request, so the training scripts cannot be rerun from this reposito
 
 ## Results
 
+The final model classifies **91.5% of held-out responses correctly** (118 of 129, from 43
+respondents the model never saw), against a 33.3% chance rate — and cross-validation predicted
+exactly that: 91.5% over 15 grouped folds.
+
+<p align="center">
+  <img src="docs/figs/readme_test_confusion.png" width="430" alt="Confusion matrix on the held-out test set: 42 of 43 Baseball, 39 of 43 Basketball and 37 of 43 Soccer responses are correct">
+</p>
+
+| | Precision | Recall | F1 |
+|---|---|---|---|
+| Baseball | 0.93 | 0.98 | 0.95 |
+| Basketball | 0.91 | 0.91 | 0.91 |
+| Soccer | 0.90 | 0.86 | 0.88 |
+| **Macro average** | | | **0.91** |
+
+### Where the accuracy comes from
+
+Each kind of answer carries part of the signal. The free-text answers alone reach 87.8%, and
+combining all three groups, each with the model family that suits it, reaches 91.5%.
+
+![Cross-validation accuracy from chance, through each feature group alone, to the stacked ensemble](docs/figs/readme_accuracy_ladder.png)
+
+### Every model was tuned on the same folds
+
+All three families were tuned on the same 15 folds grouped by respondent, so their scores are
+directly comparable. They land within about one percentage point of each other, and the stacked
+ensemble has the highest cross-validation accuracy.
+
 | Model | CV accuracy (15 grouped folds) | Validation accuracy |
 |---|---|---|
 | Softmax regression | 0.909 | 0.902 |
 | Naive Bayes | 0.905 | 0.902 |
 | Gradient boosting | 0.904 | 0.932 |
-| Stacked ensemble (final) | 0.915 | 0.924 |
+| **Stacked ensemble (final)** | **0.915** | 0.924 |
 
-On the held-out test split (129 rows from 43 respondents) the final model reaches **0.915
-accuracy** and 0.914 macro-F1. The full write-up is in [`docs/03-report/report.pdf`](docs/03-report/report.pdf).
+![Training and cross-validation accuracy across each hyperparameter, with the chosen value marked](docs/figs/validation_curves.png)
+
+### Which answers matter
+
+Trained on one question at a time, the colour, music and song questions are the most
+informative; every question beats chance on its own.
+
+![Cross-validation accuracy of each question alone, and the 15 most informative single features](docs/figs/signal_per_question.png)
+
+### Evaluated without leakage
+
+- Each respondent answered once per sport, so all splits and folds keep a respondent's three rows
+  together — the model is always scored on people it has not seen.
+- The test split was set aside before any exploration and read exactly once, after the final model
+  was frozen.
+- The submitted `pred.py` uses only NumPy and pandas, and the tests check that its predictions
+  match scikit-learn exactly.
+
+The full write-up is in [`docs/03-report/report.pdf`](docs/03-report/report.pdf). The two summary
+figures above are drawn from the saved scores by `scripts/make_readme_figures.py`.
 
 ## Layout
 
